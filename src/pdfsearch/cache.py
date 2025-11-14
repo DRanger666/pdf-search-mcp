@@ -56,11 +56,33 @@ def update_cache_entry(
     pdf_hash: str,
     pdf_path: Path,
     collection_name: str | None = None,
+    indexed: bool | None = None,
 ) -> Dict[str, Any]:
     """Update a cache entry with the latest metadata."""
+    existing = cache.get(pdf_hash, {})
     cache[pdf_hash] = {
         "pdf_path": str(pdf_path),
-        "collection_name": collection_name,
+        "collection_name": collection_name or existing.get("collection_name"),
+        "indexed": indexed if indexed is not None else existing.get("indexed", False),
         "last_seen": datetime.now(timezone.utc).isoformat(),
     }
     return cache
+
+
+def set_indexed(
+    cache: Dict[str, Any],
+    pdf_hash: str,
+    pdf_path: Path,
+    collection_name: str,
+    indexed: bool = True,
+) -> Dict[str, Any]:
+    """Mark a cache entry as (not) indexed while refreshing metadata."""
+    if pdf_hash not in cache:
+        raise KeyError(f"Cache entry for hash {pdf_hash} does not exist")
+    return update_cache_entry(
+        cache,
+        pdf_hash,
+        pdf_path,
+        collection_name=collection_name,
+        indexed=indexed,
+    )
