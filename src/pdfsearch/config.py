@@ -106,20 +106,29 @@ class Config:
         if not isinstance(adapter, CrewAIRagAdapter):
             return
 
-        target_collection = collection_name
-        adapter.collection_name = target_collection
+        adapter.collection_name = collection_name
         client = getattr(adapter, "_client", None)
         if client is None:
-            return
+            raise RuntimeError(
+                "CrewAI adapter client is not initialized; ensure PDFSearchTool was "
+                "constructed with a valid config before applying collection overrides."
+            )
 
-        params: Dict[str, Any] = {"collection_name": target_collection}
+        params: Dict[str, Any] = {"collection_name": collection_name}
         if self.vector_params:
             params["vectors_config"] = self.vector_params
 
         try:
+            # CrewAI adapters expose the underlying Qdrant client and its
+            # BaseClient-compatible helper, which will connect to the target
+            # collection if it exists or create it with the supplied vector
+            # shape (size + distance) if it does not.
             client.get_or_create_collection(**params)
         except Exception:
-            # Surface issues to caller later via actual usage
+            # Provisioning failures (network hiccups, auth issues, etc.) will
+            # be surfaced when the caller actually ingests or queries, where
+            # we can report richer context. We only ensure the adapter points
+            # at the desired collection here.
             pass
 
     def validate_pdf_path(self, pdf_path: str) -> Path:
